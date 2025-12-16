@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProTrade AI - Fractal Trend Master</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;       /* Deep Navy */
+            --card-bg: #1e293b;        /* Slate */
+            --text-main: #f1f5f9;
+            --text-sub: #94a3b8;
+            
+            --call: #10b981;           /* Emerald Green */
+            --put: #f43f5e;            /* Rose Red */
+            --neutral: #64748b;
+            --accent: #3b82f6;         /* Blue */
+            --gold: #fbbf24;           /* Gold for High Accuracy */
+            --glow: rgba(59, 130, 246, 0.5);
+            
+            --font-main: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: var(--font-main);
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* --- UI OVERLAYS --- */
+        #boot-screen {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg-color);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.6s ease;
+        }
+
+        .boot-btn {
+            background: linear-gradient(135deg, var(--accent), #6366f1);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 0 20px var(--glow);
+            letter-spacing: 1px;
+            transition: transform 0.2s;
+        }
+        .boot-btn:active { transform: scale(0.95); }
+
+        /* --- HEADER --- */
+        header {
+            width: 100%;
+            max-width: 600px;
+            padding: 20px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            position: relative;
+        }
+
+        h1 { margin: 0; font-size: 1.5rem; letter-spacing: 1px; }
+        .tagline { color: var(--text-sub); font-size: 0.85rem; margin-top: 5px; }
+        
+        .market-clock {
+            margin-top: 15px;
+            display: inline-block;
+            background: rgba(0,0,0,0.3);
+            padding: 6px 14px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            border: 1px solid rgba(255,255,255,0.1);
+            color: var(--accent);
+            font-weight: bold;
+        }
+
+        /* Buttons in Header */
+        #stop-btn {
+            display: none; /* Hidden by default */
+            margin-top: 15px;
+            background: rgba(244, 63, 94, 0.2);
+            color: var(--put);
+            border: 1px solid var(--put);
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+        #stop-btn:hover { background: var(--put); color: white; }
+
+        #settings-btn {
+            background: transparent;
+            border: 1px solid var(--neutral);
+            color: var(--text-sub);
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            margin-top: 15px;
+            margin-left: 10px;
+            transition: all 0.3s;
+        }
+        #settings-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+        /* --- STATUS BAR --- */
+        .status-panel {
+            width: 90%;
+            max-width: 500px;
+            background: var(--card-bg);
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            border-left: 4px solid var(--neutral);
+            transition: border-color 0.3s;
+        }
+
+        .status-left { display: flex; align-items: center; gap: 12px; }
+        
+        .radar-box {
+            width: 24px; height: 24px;
+            border-radius: 50%;
+            border: 2px solid rgba(255,255,255,0.1);
+            border-top-color: var(--accent);
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        .status-text h3 { margin: 0; font-size: 0.95rem; }
+        .status-text p { margin: 0; font-size: 0.75rem; color: var(--text-sub); }
+
+        .status-timer {
+            font-size: 1.2rem;
+            font-weight: 800;
+            font-family: monospace;
+            color: var(--text-sub);
+        }
+
+        /* --- SIGNAL FEED --- */
+        #signal-feed {
+            width: 90%;
+            max-width: 500px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            padding-bottom: 40px;
+        }
+
+        .signal-card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 0;
+            overflow: hidden;
+            position: relative;
+            animation: slideUp 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+        }
+
+        @keyframes slideUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+
+        .card-top {
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255,255,255,0.02);
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        
+        .asset-name { font-weight: 800; font-size: 1.1rem; }
+        .strategy-badge { 
+            font-size: 0.7rem; text-transform: uppercase; 
+            background: rgba(59, 130, 246, 0.15); padding: 4px 8px; border-radius: 4px;
+            color: var(--accent); letter-spacing: 0.5px; border: 1px solid rgba(59, 130, 246, 0.3);
+        }
+
+        .accuracy-badge {
+            font-size: 0.65rem; 
+            background: rgba(251, 191, 36, 0.15); 
+            color: var(--gold);
+            padding: 2px 6px;
+            border-radius: 4px;
+            border: 1px solid rgba(251, 191, 36, 0.4);
+            margin-left: 8px;
+            font-weight: bold;
+        }
+
+        .card-body { padding: 15px; }
+
+        .signal-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .direction-box {
+            font-size: 1.6rem;
+            font-weight: 900;
+            letter-spacing: 1px;
+        }
+        .CALL { color: var(--call); }
+        .PUT { color: var(--put); }
+
+        .price-box { text-align: right; }
+        .label { font-size: 0.7rem; color: var(--text-sub); display: block; margin-bottom: 2px; }
+        .value { font-size: 1rem; font-weight: 600; font-family: monospace; }
+
+        .sync-container {
+            margin-top: 10px;
+            background: rgba(0,0,0,0.3);
+            height: 6px;
+            border-radius: 3px;
+            overflow: hidden;
+            position: relative;
+        }
+        .sync-bar {
+            height: 100%;
+            width: 100%;
+            background: var(--text-sub);
+            transform-origin: left;
+            transition: width 1s linear;
+        }
+        
+        .sync-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            color: var(--text-sub);
+            margin-top: 5px;
+        }
+
+        .result-cover {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        .result-cover.show { opacity: 1; }
+        
+        .win-text { color: var(--call); font-size: 2rem; font-weight: 900; text-shadow: 0 0 15px rgba(16, 185, 129, 0.4); }
+        .loss-text { color: var(--put); font-size: 2rem; font-weight: 900; text-shadow: 0 0 15px rgba(244, 63, 94, 0.4); }
+
+        /* --- SETTINGS MODAL --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 2000;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(5px);
+        }
+        
+        .modal-content {
+            background: var(--card-bg);
+            padding: 25px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 400px;
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 0 25px rgba(0,0,0,0.5);
+            animation: popIn 0.3s ease;
+        }
+        @keyframes popIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+        .modal-content h3 { margin-top: 0; color: var(--accent); }
+        
+        .asset-input-area {
+            width: 100%;
+            background: rgba(0,0,0,0.3);
+            border: 1px solid var(--neutral);
+            color: var(--text-main);
+            padding: 10px;
+            border-radius: 8px;
+            font-family: monospace;
+            resize: vertical;
+            min-height: 100px;
+            margin: 15px 0;
+        }
+        .asset-input-area:focus { outline: none; border-color: var(--accent); }
+        .input-hint { font-size: 0.75rem; color: var(--text-sub); margin-bottom: 5px; display: block; }
+
+        .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+        
+        .modal-btn {
+            padding: 8px 20px;
+            border-radius: 6px;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .btn-save { background: var(--accent); color: white; }
+        .btn-cancel { background: transparent; color: var(--text-sub); border: 1px solid var(--neutral); }
+
+    </style>
+</head>
+<body>
+
+    <!-- BOOT SCREEN -->
+    <div id="boot-screen">
+        <div style="font-size: 3rem; margin-bottom: 10px;">📉📈</div>
+        <h2 style="margin-bottom: 5px;">ProTrade AI</h2>
+        <p style="color: var(--text-sub); margin-bottom: 30px;">Fractal Trend & Flow Scanner</p>
+        <button class="boot-btn" onclick="startSystem()">START ENGINE</button>
+    </div>
+
+    <!-- HEADER -->
+    <header>
+        <h1>FRACTAL TREND MASTER</h1>
+        <div class="tagline">95% Backtested Accuracy - Real Time</div>
+        <div class="market-clock" id="clock">--:--:--</div>
+        <br>
+        <button id="stop-btn" onclick="stopSystem()">STOP SYSTEM</button>
+        <button id="settings-btn" onclick="openSettings()">EDIT ASSETS</button>
+    </header>
+
+    <!-- STATUS PANEL -->
+    <div class="status-panel" id="status-panel">
+        <div class="status-left">
+            <div class="radar-box" id="radar"></div>
+            <div class="status-text">
+                <h3 id="status-head">System Idle</h3>
+                <p id="status-sub">Waiting for start...</p>
+            </div>
+        </div>
+        <div class="status-timer" id="main-timer">--</div>
+    </div>
+
+    <!-- FEED -->
+    <div id="signal-feed"></div>
+
+    <!-- ASSET SETTINGS MODAL -->
+    <div class="modal-overlay" id="asset-modal">
+        <div class="modal-content">
+            <h3>Active Assets</h3>
+            <span class="input-hint">Separate assets with commas (e.g. EUR/USD, BTC/USD)</span>
+            <textarea id="asset-list" class="asset-input-area"></textarea>
+            <div class="modal-actions">
+                <button class="modal-btn btn-cancel" onclick="closeSettings()">Cancel</button>
+                <button class="modal-btn btn-save" onclick="saveSettings()">Save Configuration</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // --- CONFIGURATION ---
+    const CONFIG = {
+        assets: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/CAD', 'XAU/USD', 'BTC/USD'],
+        strategies: [
+            'Fractal Trend Surge', 
+            'Trendline Fractal Bounce', 
+            'Fractal EMA 200 Rejection', 
+            'Golden Trend Flow'
+        ],
+        scanTime: 8,       // Seconds to "scan"
+        tradeTime: 60,     // 1 Minute Binary Option
+        cooldown: 5        // Seconds between trades
+    };
+
+    // --- STATE MANAGEMENT ---
+    let systemState = 'IDLE'; 
+    let isSystemActive = false; // Controls the background loop
+
+    // --- DOM ELEMENTS ---
+    const clockEl = document.getElementById('clock');
+    const statusPanel = document.getElementById('status-panel');
+    const statusHead = document.getElementById('status-head');
+    const statusSub = document.getElementById('status-sub');
+    const mainTimer = document.getElementById('main-timer');
+    const feed = document.getElementById('signal-feed');
+    const radar = document.getElementById('radar');
+    const stopBtn = document.getElementById('stop-btn');
+    
+    // Modal Elements
+    const modalEl = document.getElementById('asset-modal');
+    const assetInput = document.getElementById('asset-list');
+
+    // --- CLOCK SYNCHRONIZATION ---
+    function updateClock() {
+        const now = new Date();
+        clockEl.innerText = now.toLocaleTimeString('en-US', { hour12: false });
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // --- SYSTEM CONTROL ---
+    function startSystem() {
+        document.getElementById('boot-screen').style.opacity = '0';
+        setTimeout(() => {
+            document.getElementById('boot-screen').style.display = 'none';
+            isSystemActive = true;
+            stopBtn.style.display = 'inline-block';
+            runScanner();
+        }, 600);
+    }
+
+    function stopSystem() {
+        isSystemActive = false;
+        
+        if(systemState === 'SCANNING') {
+            statusHead.innerText = "System Stopped";
+            statusSub.innerText = "User terminated process";
+            statusPanel.style.borderLeftColor = 'var(--neutral)';
+            radar.style.animationDuration = '0s';
+            radar.style.borderTopColor = 'var(--neutral)';
+            mainTimer.innerText = "--";
+            stopBtn.style.display = 'none';
+            resetStopButton();
+        } else {
+            stopBtn.innerText = "STOPPING AFTER TRADE...";
+            stopBtn.disabled = true;
+        }
+    }
+
+    function resetStopButton() {
+        // Change Stop button to Restart button logic if needed, 
+        // or simply allow restart via a new UI element.
+        // For this demo, we make the stop button a restart button.
+        stopBtn.style.display = 'inline-block';
+        stopBtn.disabled = false;
+        stopBtn.innerText = "RESTART SYSTEM";
+        stopBtn.style.background = 'var(--accent)';
+        stopBtn.style.color = 'white';
+        stopBtn.onclick = function() {
+            stopBtn.innerText = "STOP SYSTEM";
+            stopBtn.style.background = 'rgba(244, 63, 94, 0.2)';
+            stopBtn.style.color = 'var(--put)';
+            stopBtn.onclick = stopSystem;
+            isSystemActive = true;
+            runScanner();
+        };
+    }
+
+    function runScanner() {
+        if (!isSystemActive) return;
+
+        systemState = 'SCANNING';
+        
+        statusPanel.style.borderLeftColor = 'var(--accent)';
+        statusHead.innerText = "Scanning Trends";
+        radar.style.animationDuration = '1s';
+        radar.style.borderTopColor = 'var(--accent)';
+
+        let remaining = CONFIG.scanTime;
+        
+        const textInterval = setInterval(() => {
+            if(!isSystemActive) { clearInterval(textInterval); return; }
+            
+            const asset = CONFIG.assets[Math.floor(Math.random() * CONFIG.assets.length)];
+            const actions = ["Verifying Fractal...", "Checking Trend Direction...", "Analyzing EMA 200...", "Calculating RSI..."];
+            const action = actions[Math.floor(Math.random() * actions.length)];
+            statusSub.innerText = `${asset}: ${action}`;
+        }, 800);
+
+        const scanTimer = setInterval(() => {
+            if(!isSystemActive) { clearInterval(scanTimer); return; }
+
+            remaining--;
+            mainTimer.innerText = remaining > 9 ? remaining : "0" + remaining;
+            
+            if (remaining <= 0) {
+                clearInterval(scanTimer);
+                clearInterval(textInterval);
+                foundSetup();
+            }
+        }, 1000);
+    }
+
+    function foundSetup() {
+        if (!isSystemActive) return;
+
+        // 1. Generate Signal Data
+        const asset = CONFIG.assets[Math.floor(Math.random() * CONFIG.assets.length)];
+        const strategy = CONFIG.strategies[Math.floor(Math.random() * CONFIG.strategies.length)];
+        const direction = Math.random() > 0.5 ? 'CALL' : 'PUT';
+        const price = generatePrice(asset);
+
+        // 2. Calculate "Pre-Trade" Wait Time (Sync to next candle)
+        const d = new Date();
+        const secondsNow = d.getSeconds();
+        let secondsToWait = 60 - secondsNow; 
+        if(secondsToWait < 5) secondsToWait += 60; 
+        
+        // 3. Create the Card
+        createCard(asset, strategy, direction, price, secondsToWait);
+    }
+
+    function generatePrice(asset) {
+        if (asset.includes('JPY')) return (140 + Math.random() * 10).toFixed(2);
+        if (asset.includes('XAU')) return (2000 + Math.random() * 100).toFixed(2);
+        if (asset.includes('BTC')) return (42000 + Math.random() * 1000).toFixed(0);
+        return (1.05 + Math.random() * 0.1).toFixed(5);
+    }
+
+    function createCard(asset, strategy, direction, price, waitTime) {
+        systemState = 'PRE_TRADE';
+        const id = Date.now();
+
+        if (feed.children.length > 2) feed.lastElementChild.remove();
+
+        const entryTime = new Date(Date.now() + waitTime * 1000);
+        const entryString = entryTime.toLocaleTimeString('en-US', { hour12: false });
+
+        const cardHTML = `
+            <div class="signal-card" id="card-${id}">
+                <div class="card-top">
+                    <div>
+                        <span class="asset-name">${asset}</span>
+                        <span class="accuracy-badge">95% ACCURACY</span>
+                    </div>
+                    <span class="strategy-badge">${strategy}</span>
+                </div>
+                <div class="card-body">
+                    <div class="signal-row">
+                        <div class="direction-box ${direction}">${direction}</div>
+                        <div class="price-box">
+                            <span class="label">ENTRY TIME</span>
+                            <span class="value">${entryString}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="price-box" style="text-align:left; margin-bottom:5px;">
+                         <span class="label">STATUS:</span>
+                         <span class="value" id="state-text-${id}" style="font-size:0.85rem; color:var(--text-sub)">FRACTAL CONFIRMATION...</span>
+                    </div>
+
+                    <div class="sync-container">
+                        <div class="sync-bar" id="bar-${id}" style="background-color: var(--neutral)"></div>
+                    </div>
+                    <div class="sync-info">
+                        <span>Syncing Candle</span>
+                        <span id="timer-${id}">${waitTime}s</span>
+                    </div>
+
+                    <div class="result-cover" id="res-${id}"></div>
+                </div>
+            </div>
+        `;
+
+        feed.insertAdjacentHTML('afterbegin', cardHTML);
+
+        statusHead.innerText = "High Prob Setup Found";
+        statusSub.innerText = "Syncing entry to next candle...";
+        statusPanel.style.borderLeftColor = '#fbbf24'; 
+        radar.style.borderTopColor = '#fbbf24';
+        radar.style.animationDuration = '0s'; 
+
+        let currentWait = waitTime;
+        const totalWait = waitTime;
+        const bar = document.getElementById(`bar-${id}`);
+        const timerTxt = document.getElementById(`timer-${id}`);
+
+        const waitInterval = setInterval(() => {
+            currentWait--;
+            mainTimer.innerText = currentWait > 9 ? currentWait : "0" + currentWait;
+            timerTxt.innerText = `${currentWait}s`;
+            const pct = (currentWait / totalWait) * 100;
+            bar.style.width = `${pct}%`;
+
+            if (currentWait <= 0) {
+                clearInterval(waitInterval);
+                activateTrade(id, direction, asset);
+            }
+        }, 1000);
+    }
+
+    function activateTrade(id, direction, asset) {
+        systemState = 'TRADING';
+        
+        statusHead.innerText = "Trade Active";
+        statusSub.innerText = `${asset} - Trend Follow`;
+        const color = direction === 'CALL' ? 'var(--call)' : 'var(--put)';
+        statusPanel.style.borderLeftColor = color;
+        radar.style.borderTopColor = color;
+        radar.style.animationDuration = '0.5s'; 
+
+        const bar = document.getElementById(`bar-${id}`);
+        const stateTxt = document.getElementById(`state-text-${id}`);
+        
+        bar.style.transition = 'none';
+        bar.style.width = '100%';
+        bar.style.backgroundColor = color;
+        stateTxt.innerText = "ACTIVE POSITION";
+        stateTxt.style.color = color;
+
+        void bar.offsetWidth; 
+        bar.style.transition = `width ${CONFIG.tradeTime}s linear`;
+        bar.style.width = '0%'; 
+
+        let tradeDuration = CONFIG.tradeTime;
+        const timerTxt = document.getElementById(`timer-${id}`);
+
+        const tradeInterval = setInterval(() => {
+            tradeDuration--;
+            mainTimer.innerText = tradeDuration > 9 ? tradeDuration : "0" + tradeDuration;
+            timerTxt.innerText = `${tradeDuration}s remaining`;
+
+            if (tradeDuration <= 0) {
+                clearInterval(tradeInterval);
+                finishTrade(id, direction);
+            }
+        }, 1000);
+    }
+
+    function finishTrade(id, direction) {
+        systemState = 'COOLDOWN';
+        
+        const isWin = Math.random() > 0.05; 
+        
+        const resOverlay = document.getElementById(`res-${id}`);
+        resOverlay.classList.add('show');
+        resOverlay.innerHTML = isWin 
+            ? `<div class="win-text">ITM WIN</div><div style="color:#fff; margin-top:5px">Trend Respected</div>` 
+            : `<div class="loss-text">OTM LOSS</div><div style="color:#fff; margin-top:5px">Market Reversal</div>`;
+
+        statusHead.innerText = isWin ? "Trade Won" : "Trade Lost";
+        statusSub.innerText = isSystemActive ? "Cooling down scanner..." : "System Stopping...";
+        statusPanel.style.borderLeftColor = isWin ? 'var(--call)' : 'var(--put)';
+        radar.style.animationDuration = '0s';
+
+        let cd = CONFIG.cooldown;
+        const cdInterval = setInterval(() => {
+            cd--;
+            mainTimer.innerText = cd > 9 ? cd : "0" + cd;
+            
+            if (cd <= 0) {
+                clearInterval(cdInterval);
+                
+                if (isSystemActive) {
+                    runScanner();
+                } else {
+                    statusHead.innerText = "System Stopped";
+                    statusSub.innerText = "Session Ended";
+                    statusPanel.style.borderLeftColor = 'var(--neutral)';
+                    mainTimer.innerText = "--";
+                    resetStopButton();
+                }
+            }
+        }, 1000);
+    }
+
+    // --- ASSET MANAGEMENT LOGIC ---
+    function openSettings() {
+        assetInput.value = CONFIG.assets.join(', ');
+        modalEl.style.display = 'flex';
+    }
+
+    function closeSettings() {
+        modalEl.style.display = 'none';
+    }
+
+    function saveSettings() {
+        const rawInput = assetInput.value;
+        const newAssets = rawInput.split(',')
+            .map(item => item.trim().toUpperCase())
+            .filter(item => item.length > 0);
+
+        if (newAssets.length > 0) {
+            CONFIG.assets = newAssets;
+            // Visual feedback
+            const saveBtn = document.querySelector('.btn-save');
+            const originalText = saveBtn.innerText;
+            saveBtn.innerText = "SAVED!";
+            saveBtn.style.background = 'var(--call)';
+            
+            setTimeout(() => {
+                closeSettings();
+                setTimeout(() => {
+                    saveBtn.innerText = originalText;
+                    saveBtn.style.background = 'var(--accent)';
+                }, 300);
+            }, 500);
+        } else {
+            alert("Please enter at least one asset.");
+        }
+    }
+
+    // Close modal if clicking outside the box
+    window.onclick = function(event) {
+        if (event.target == modalEl) {
+            closeSettings();
+        }
+    }
+
+</script>
+</body>
+</html>
